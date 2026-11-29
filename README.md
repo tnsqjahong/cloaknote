@@ -7,23 +7,23 @@
 <table>
 <tr>
 <td width="50%"><img src="docs/screenshots/01-workspace-local-scan.png" alt="CloakNote workspace with the local secret scan finding four sensitive values"></td>
-<td width="50%"><img src="docs/screenshots/05-on-device-guard.png" alt="Sensitive mode refusing to run because the on-device model is unavailable"></td>
+<td width="50%"><img src="docs/screenshots/02-masked-payload.png" alt="Masked payload dialog showing email, phone, IBAN and AWS key replaced by tokens"></td>
 </tr>
 <tr>
 <td><b>Local secret scan — no network, no model.</b> Emails, phones, IBANs, API keys and more are found in the browser and shown as chips. Four routing policies sit beside the editor, each printing the SDK enum it maps to.</td>
-<td><b>The guard that makes the promise true.</b> In <code>ONLY_ON_DEVICE</code> the app refuses in 35 ms when Gemini Nano is missing instead of letting the SDK fall back to the cloud. Nothing was uploaded.</td>
+<td><b>See exactly what a cloud request would carry.</b> The same note with <code>[EMAIL_1]</code>, <code>[PHONE_1]</code>, <code>[IBAN_1]</code> and <code>[AWS_KEY_1]</code> in place of the raw values — and in Sensitive mode the shield is off because nothing is sent.</td>
 </tr>
 <tr>
-<td><img src="docs/screenshots/03-hybrid-route-result.png" alt="Hybrid run answered by Gemini in the cloud, with the route badge, latency, characters sent and masked spans"></td>
+<td><img src="docs/screenshots/05-on-device-guard.png" alt="Sensitive mode refusing to run because the on-device model is unavailable"></td>
 <td><img src="docs/screenshots/06-diagnostics-ledger.png" alt="Diagnostics panel and the local inference ledger listing every run"></td>
 </tr>
 <tr>
-<td><b>Route evidence, not route intent.</b> A <code>PREFER_ON_DEVICE</code> run that fell back to the cloud says <code>Cloud · Gemini</code>, because the badge reads <code>response.inferenceSource</code>. Latency, characters sent and masked spans come with it.</td>
+<td><b>The guard that makes the promise true.</b> In <code>ONLY_ON_DEVICE</code> the app refuses in 35 ms when Gemini Nano is missing instead of letting the SDK fall back to the cloud: <code>Failed</code>, <code>masked 0</code>, nothing uploaded.</td>
 <td><b>Evidence you can inspect.</b> SDK version, App Check provider, <code>LanguageModel.availability()</code> and a one-click model download, plus a local ledger of every run and its real route.</td>
 </tr>
 </table>
 
-More screens: [masked payload](docs/screenshots/02-masked-payload.png) · [structured JSON insights](docs/screenshots/04-structured-insights.png)
+More screens: [hybrid run answered by Gemini](docs/screenshots/03-hybrid-route-result.png) · [structured JSON insights](docs/screenshots/04-structured-insights.png)
 
 CloakNote is a browser-only notes workspace built on **Firebase AI Logic hybrid inference**. Short work on sensitive text — summaries, sentiment, keywords, action items — runs on the device with **Gemini Nano** (Chrome's built-in model). Long analysis runs in the cloud with **Gemini**, and when the on-device model is missing the same request falls back to the cloud instead of failing. Every response says which route actually ran, and the app keeps a local ledger of it.
 

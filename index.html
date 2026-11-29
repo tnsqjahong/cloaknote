@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>CloakNote — private notes with hybrid AI</title>
+<meta name="description" content="CloakNote is a privacy-first notes workspace. Sensitive notes are summarised on-device with Gemini Nano through Firebase AI Logic; long analysis is routed to the cloud with an explicit, visible fallback." />
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230b0d12'/%3E%3Cpath d='M16 5l9 4v7c0 5.2-3.6 9.4-9 11-5.4-1.6-9-5.8-9-11V9l9-4z' fill='none' stroke='%236ee7b7' stroke-width='2'/%3E%3Cpath d='M12 16.5l3 3 5.5-6' fill='none' stroke='%238ab4ff' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E" />
+<link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+<div class="aurora" aria-hidden="true"></div>
+
+<header class="topbar">
+  <a class="brand" href="./" aria-label="CloakNote home">
+    <span class="brand-mark" aria-hidden="true">
+      <svg viewBox="0 0 32 32" width="26" height="26"><path d="M16 4l10 4.4v7.9c0 5.8-4 10.5-10 12.2C10 26.8 6 22.1 6 16.3V8.4L16 4z" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M11.5 16.4l3.2 3.2 6-6.6" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </span>
+    <span class="brand-text">
+      <strong>CloakNote</strong>
+      <small>private notes · hybrid inference</small>
+    </span>
+  </a>
+
+  <div class="topbar-right">
+    <div class="pill-group" role="status" aria-live="polite">
+      <span class="pill" id="pill-firebase" data-state="off" title="Firebase AI Logic connection">
+        <span class="dot" aria-hidden="true"></span><span class="pill-label">Firebase</span><span class="pill-value">not connected</span>
+      </span>
+      <span class="pill" id="pill-appcheck" data-state="off" title="Firebase App Check">
+        <span class="dot" aria-hidden="true"></span><span class="pill-label">App Check</span><span class="pill-value">off</span>
+      </span>
+      <span class="pill" id="pill-device" data-state="waiting" title="Chrome built-in AI (Gemini Nano)">
+        <span class="dot" aria-hidden="true"></span><span class="pill-label">Device AI</span><span class="pill-value">checking…</span>
+      </span>
+    </div>
+    <button class="btn btn-ghost btn-icon" id="btn-help" aria-label="How CloakNote works" title="How it works">
+      <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M9.6 9.3a2.5 2.5 0 114 2c-.9.6-1.6 1.1-1.6 2.2" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><circle cx="12" cy="16.6" r="1" fill="currentColor"/></svg>
+    </button>
+    <button class="btn btn-ghost" id="btn-settings">
+      <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M12 15.2a3.2 3.2 0 100-6.4 3.2 3.2 0 000 6.4z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M19.4 13.5a7.7 7.7 0 000-3l1.7-1.3-1.8-3.1-2 .8a7.6 7.6 0 00-2.6-1.5L14.4 3h-3.6l-.3 2.4a7.6 7.6 0 00-2.6 1.5l-2-.8L4.1 9.2l1.7 1.3a7.7 7.7 0 000 3l-1.7 1.3 1.8 3.1 2-.8a7.6 7.6 0 002.6 1.5l.3 2.4h3.6l.3-2.4a7.6 7.6 0 002.6-1.5l2 .8 1.8-3.1-1.7-1.3z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg>
+      Settings
+    </button>
+  </div>
+</header>
+
+<div class="connbar" id="connbar" hidden>
+  <span class="connbar-icon" aria-hidden="true">!</span>
+  <p><strong>Firebase AI Logic is not connected.</strong> Prompts will not reach any model. Add your Firebase config and App Check key in
+    <button class="link" id="connbar-settings">Settings</button> — or run the clearly labelled local heuristic preview below to explore the interface.</p>
+</div>
+
+<main class="workspace">
+  <!-- ── Notes rail ─────────────────────────────────────────────── -->
+  <aside class="rail" aria-label="Notes">
+    <div class="rail-head">
+      <h2>Vault</h2>
+      <button class="btn btn-primary btn-sm" id="btn-new-note">
+        <span aria-hidden="true">+</span> New note
+      </button>
+    </div>
+    <div class="rail-list" id="note-list"></div>
+    <div class="rail-foot">
+      <div class="stat"><span id="stat-notes">0</span><small>notes</small></div>
+      <div class="stat"><span id="stat-runs">0</span><small>runs</small></div>
+      <div class="stat"><span id="stat-ondevice">0%</span><small>on-device</small></div>
+    </div>
+  </aside>
+
+  <!-- ── Editor ─────────────────────────────────────────────────── -->
+  <section class="editor" aria-label="Note editor">
+    <div class="editor-head">
+      <input id="note-title" class="note-title" type="text" placeholder="Untitled note" aria-label="Note title" autocomplete="off" />
+      <div class="editor-meta">
+        <span id="note-meta">Stored in this browser only</span>
+        <button class="btn btn-ghost btn-sm" id="btn-delete-note" title="Delete this note">Delete</button>
+      </div>
+    </div>
+    <textarea id="note-body" class="note-body" spellcheck="true" aria-label="Note body"
+      placeholder="Paste a meeting note, a client email, a medical letter, an interview transcript…"></textarea>
+    <div class="scan">
+      <div class="scan-head">
+        <span class="scan-title">Local secret scan</span>
+        <span class="badge badge-local" id="scan-badge">no sensitive data</span>
+      </div>
+      <div class="chips" id="scan-chips"></div>
+      <div class="scan-actions">
+        <button class="btn btn-ghost btn-sm" id="btn-show-masked">View masked payload</button>
+        <span class="hint">Regex only — no network, no model.</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- ── Inference ──────────────────────────────────────────────── -->
+  <section class="infer" aria-label="Inference">
+    <div class="card">
+      <div class="card-head">
+        <h2>Routing policy</h2>
+        <span class="mono muted" id="mode-code">PREFER_ON_DEVICE</span>
+      </div>
+      <div class="modes" role="radiogroup" aria-label="Inference mode">
+        <button class="mode" role="radio" aria-checked="false" data-mode="ONLY_ON_DEVICE">
+          <span class="mode-top"><span class="mode-name">Sensitive</span><span class="tag tag-device">on-device</span></span>
+          <span class="mode-desc">Never leaves this machine. Fails loudly if Nano is missing.</span>
+        </button>
+        <button class="mode" role="radio" aria-checked="true" data-mode="PREFER_ON_DEVICE" data-default="true">
+          <span class="mode-top"><span class="mode-name">Smart hybrid</span><span class="tag tag-hybrid">preferred</span></span>
+          <span class="mode-desc">Nano first, cloud fallback. Best of both.</span>
+        </button>
+        <button class="mode" role="radio" aria-checked="false" data-mode="ONLY_IN_CLOUD">
+          <span class="mode-top"><span class="mode-name">Deep analysis</span><span class="tag tag-cloud">cloud</span></span>
+          <span class="mode-desc">Long context and long answers, Gemini in the cloud.</span>
+        </button>
+        <button class="mode" role="radio" aria-checked="false" data-mode="PREFER_IN_CLOUD">
+          <span class="mode-top"><span class="mode-name">Cloud first</span><span class="tag tag-cloud">fallback</span></span>
+          <span class="mode-desc">Cloud model, falls down to Nano when offline.</span>
+        </button>
+      </div>
+      <label class="shield">
+        <input type="checkbox" id="toggle-shield" checked />
+        <span class="shield-box" aria-hidden="true"></span>
+        <span class="shield-text">
+          <strong>Redaction shield</strong>
+          <small>Mask emails, phones, IDs, cards and API keys before any cloud-bound request.</small>
+        </span>
+      </label>
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <h2>Run</h2>
+        <span class="mono muted" id="run-model">gemini-3.5-flash-lite</span>
+      </div>
+      <div class="actions">
+        <button class="action" data-task="summarize">
+          <span class="action-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="18" height="18"><path d="M4 6h16M4 11h12M4 16h9M4 21h6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+          </span>
+          <span class="action-text"><strong>Summarise</strong><small>Short, faithful summary — Nano-friendly</small></span>
+        </button>
+        <button class="action" data-task="insights">
+          <span class="action-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="18" height="18"><path d="M4 12l4 4 7-8M14 20h6M14 16h6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </span>
+          <span class="action-text"><strong>Extract insights</strong><small>Sentiment, keywords, action items (JSON)</small></span>
+        </button>
+        <button class="action" data-task="deep">
+          <span class="action-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="18" height="18"><path d="M12 3l2.2 5.2L20 9.5l-4 3.9.9 5.6-4.9-2.7-4.9 2.7.9-5.6-4-3.9 5.8-1.3L12 3z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>
+          </span>
+          <span class="action-text"><strong>Deep brief</strong><small>Executive plan, risks, next steps</small></span>
+        </button>
+      </div>
+      <div class="run-meta">
+        <span id="run-state">Idle</span>
+        <button class="btn btn-ghost btn-sm" id="btn-stop" hidden>Stop</button>
+      </div>
+    </div>
+
+    <div class="card result-card" id="result-card" hidden>
+      <div class="card-head">
+        <h2>Result</h2>
+        <span class="route-badge" id="result-route">—</span>
+      </div>
+      <div class="result-body" id="result-body"></div>
+      <div class="result-foot" id="result-foot"></div>
+    </div>
+
+    <details class="card diag" id="diag">
+      <summary class="card-head">
+        <h2>Diagnostics</h2>
+        <span class="mono muted">runtime checks</span>
+      </summary>
+      <div class="diag-body">
+        <dl class="kv" id="diag-list"></dl>
+        <div class="diag-actions">
+          <button class="btn btn-ghost btn-sm" id="btn-diag-refresh">Refresh</button>
+          <button class="btn btn-ghost btn-sm" id="btn-prepare-device">Prepare on-device model</button>
+          <button class="btn btn-ghost btn-sm" id="btn-test-appcheck">Test App Check token</button>
+        </div>
+        <div class="progress" id="device-progress" hidden><div class="progress-bar" id="device-progress-bar"></div><span id="device-progress-text">0%</span></div>
+      </div>
+    </details>
+  </section>
+</main>
+
+<!-- ── Ledger ───────────────────────────────────────────────────── -->
+<section class="ledger" aria-label="Inference ledger">
+  <div class="ledger-head">
+    <div>
+      <h2>Inference ledger</h2>
+      <p class="muted">Every request this browser made, and where it ran. Kept locally; clear it any time.</p>
+    </div>
+    <button class="btn btn-ghost btn-sm" id="btn-clear-ledger">Clear</button>
+  </div>
+  <div class="table-wrap">
+    <table class="ledger-table">
+      <thead>
+        <tr><th>Time</th><th>Task</th><th>Mode</th><th>Ran on</th><th>Model</th><th class="num">Latency</th><th class="num">Chars</th><th class="num">Masked</th></tr>
+      </thead>
+      <tbody id="ledger-body"></tbody>
+    </table>
+    <p class="empty" id="ledger-empty">No runs yet. Summarise a note to start the ledger.</p>
+  </div>
+</section>
+
+<footer class="foot">
+  <span>CloakNote · Apache-2.0 · built for #BuildHybridAI 2026</span>
+  <span class="mono" id="foot-version">Firebase AI Logic SDK 13.4.0</span>
+</footer>
+
+<!-- ── Settings dialog ──────────────────────────────────────────── -->
+<dialog id="dlg-settings" class="dlg">
+  <form method="dialog" class="dlg-inner" id="form-settings">
+    <header class="dlg-head">
+      <h2>Connect Firebase</h2>
+      <button class="btn btn-ghost btn-icon" value="cancel" aria-label="Close" type="submit">✕</button>
+    </header>
+    <p class="dlg-lede">Values are stored in this browser's <code>localStorage</code> only. Nothing is written to a file, so no key can be committed by accident. <code>config.example.js</code> in the repo lists the same fields.</p>
+
+    <fieldset>
+      <legend>Web app config</legend>
+      <div class="grid2">
+        <label>apiKey<input name="apiKey" autocomplete="off" placeholder="AIza…" /></label>
+        <label>authDomain<input name="authDomain" autocomplete="off" placeholder="my-project.firebaseapp.com" /></label>
+        <label>projectId<input name="projectId" autocomplete="off" placeholder="my-project" /></label>
+        <label>appId<input name="appId" autocomplete="off" placeholder="1:1234567890:web:abcdef" /></label>
+        <label>storageBucket<input name="storageBucket" autocomplete="off" placeholder="my-project.firebasestorage.app" /></label>
+        <label>messagingSenderId<input name="messagingSenderId" autocomplete="off" placeholder="1234567890" /></label>
+      </div>
+    </fieldset>
+
+    <fieldset>
+      <legend>App Check <span class="muted">(required by Firebase AI Logic)</span></legend>
+      <label>reCAPTCHA Enterprise site key<input name="appCheckSiteKey" autocomplete="off" placeholder="6L…" /></label>
+      <label>Debug token <span class="muted">optional, local testing only</span>
+        <input name="appCheckDebugToken" autocomplete="off" placeholder="paste the token printed in the console" />
+      </label>
+      <p class="fineprint">With a debug token, App Check uses the debug provider and prints the token in the DevTools console. Register it under <em>Security → App Check → Apps → Manage debug tokens</em>. Never ship it.</p>
+    </fieldset>
+
+    <fieldset>
+      <legend>Cloud model</legend>
+      <label>Model name <span class="muted">optional</span>
+        <input name="cloudModel" autocomplete="off" placeholder="gemini-3.5-flash-lite (SDK default)" />
+      </label>
+      <p class="fineprint">Leave empty to use the SDK's default cloud model. <code>gemini-3.8-flash</code> or <code>gemini-4-hydrogen</code> give longer, deeper briefs.</p>
+    </fieldset>
+
+    <footer class="dlg-foot">
+      <button class="btn btn-ghost" type="button" id="btn-clear-local">Clear local data</button>
+      <div class="spacer"></div>
+      <button class="btn btn-ghost" value="cancel" type="submit">Cancel</button>
+      <button class="btn btn-primary" type="submit" id="btn-save-settings" value="save">Save &amp; reconnect</button>
+    </footer>
+  </form>
+</dialog>
+
+<!-- ── Masked payload dialog ────────────────────────────────────── -->
+<dialog id="dlg-payload" class="dlg dlg-wide">
+  <div class="dlg-inner">
+    <header class="dlg-head">
+      <h2>Payload preview</h2>
+      <button class="btn btn-ghost btn-icon" id="btn-payload-close" aria-label="Close">✕</button>
+    </header>
+    <p class="dlg-lede" id="payload-lede"></p>
+    <pre class="payload" id="payload-body"></pre>
+  </div>
+</dialog>
+
+<!-- ── Help dialog ──────────────────────────────────────────────── -->
+<dialog id="dlg-help" class="dlg dlg-wide">
+  <div class="dlg-inner">
+    <header class="dlg-head">
+      <h2>How CloakNote routes a note</h2>
+      <button class="btn btn-ghost btn-icon" id="btn-help-close" aria-label="Close">✕</button>
+    </header>
+    <ol class="steps">
+      <li><strong>Scan.</strong> A local regex pass finds emails, phones, national IDs, cards, IBANs, API keys and JWTs. It never touches the network.</li>
+      <li><strong>Shield.</strong> If the request can reach the cloud at all, those spans are replaced with stable tokens (<code>[EMAIL_1]</code>) before the prompt is built.</li>
+      <li><strong>Route.</strong> <code>getGenerativeModel(ai, { mode })</code> picks the on-device Gemini Nano model or the cloud Gemini model, using the inference mode you chose.</li>
+      <li><strong>Verify.</strong> The response's <code>inferenceSource</code> tells us where it really ran, and the badge plus the ledger record it. Nothing is inferred from the mode — only reported from the SDK.</li>
+    </ol>
+    <p class="fineprint">The on-device path is Chrome's built-in model: desktop Chrome 139+, the <code>#prompt-api-for-gemini-nano-multimodal-input</code> flag, and enough disk for the download. On other browsers the hybrid modes fall back to the cloud; <em>Sensitive</em> mode refuses instead of leaking.</p>
+    <div class="dlg-foot"><div class="spacer"></div><button class="btn btn-primary" id="btn-help-ok">Got it</button></div>
+  </div>
+</dialog>
+
+<div class="toasts" id="toasts" role="status" aria-live="polite"></div>
+
+<script type="module" src="./app.js"></script>
+</body>
+</html>

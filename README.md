@@ -2,13 +2,42 @@
 
 **Private notes that get AI help without handing over what is private.**
 
-CloakNote is a browser-only notes workspace built on **Firebase AI Logic hybrid inference**. Short work on sensitive text — summaries, sentiment, keywords, action items — runs on the device with **Gemini Nano** (Chrome's built-in model). Long analysis runs in the cloud with **Gemini**, and when the on-device model is missing the same request falls back to the cloud instead of failing. Every response says which route actually ran, and the app keeps a local ledger of it.
+[**▶ Live demo**](https://tnsqjahong.github.io/cloaknote/) · [**🎬 100-second demo video**](https://youtu.be/Xy-DcEm7ZDM) · [Apache-2.0](LICENSE) · Submission for **#BuildHybridAI 2026**, Web (Chrome) track
 
-Submission for **#BuildHybridAI 2026**, Web (Chrome) track.
+<table>
+<tr>
+<td width="50%"><img src="docs/screenshots/01-workspace-local-scan.png" alt="CloakNote workspace with the local secret scan finding four sensitive values"></td>
+<td width="50%"><img src="docs/screenshots/05-on-device-guard.png" alt="Sensitive mode refusing to run because the on-device model is unavailable"></td>
+</tr>
+<tr>
+<td><b>Local secret scan — no network, no model.</b> Emails, phones, IBANs, API keys and more are found in the browser and shown as chips. Four routing policies sit beside the editor, each printing the SDK enum it maps to.</td>
+<td><b>The guard that makes the promise true.</b> In <code>ONLY_ON_DEVICE</code> the app refuses in 35 ms when Gemini Nano is missing instead of letting the SDK fall back to the cloud. Nothing was uploaded.</td>
+</tr>
+<tr>
+<td><img src="docs/screenshots/03-hybrid-route-result.png" alt="Hybrid run answered by Gemini in the cloud, with the route badge, latency, characters sent and masked spans"></td>
+<td><img src="docs/screenshots/06-diagnostics-ledger.png" alt="Diagnostics panel and the local inference ledger listing every run"></td>
+</tr>
+<tr>
+<td><b>Route evidence, not route intent.</b> A <code>PREFER_ON_DEVICE</code> run that fell back to the cloud says <code>Cloud · Gemini</code>, because the badge reads <code>response.inferenceSource</code>. Latency, characters sent and masked spans come with it.</td>
+<td><b>Evidence you can inspect.</b> SDK version, App Check provider, <code>LanguageModel.availability()</code> and a one-click model download, plus a local ledger of every run and its real route.</td>
+</tr>
+</table>
+
+More screens: [masked payload](docs/screenshots/02-masked-payload.png) · [structured JSON insights](docs/screenshots/04-structured-insights.png)
+
+CloakNote is a browser-only notes workspace built on **Firebase AI Logic hybrid inference**. Short work on sensitive text — summaries, sentiment, keywords, action items — runs on the device with **Gemini Nano** (Chrome's built-in model). Long analysis runs in the cloud with **Gemini**, and when the on-device model is missing the same request falls back to the cloud instead of failing. Every response says which route actually ran, and the app keeps a local ledger of it.
 
 - No build step, no npm install, no bundler: static ES modules served from any HTTP server.
 - Firebase JS SDK **v13.4.0** loaded as ESM from `gstatic`, pinned in `firebase-service.js`.
 - Apache-2.0.
+
+### Try it in a minute
+
+1. Open the [live demo](https://tnsqjahong.github.io/cloaknote/) in desktop Chrome. With no credentials configured it runs a clearly labelled **local preview heuristic** so the interface can be explored — it never claims to be a model.
+2. For real inference, open **Settings**, paste your own Firebase project's config + App Check key (or a localhost debug token) and press **Save & reconnect**. [Wiring your own Firebase project](#wiring-your-own-firebase-project) has the three-minute version.
+3. Press **Summarise** and read the badge: `On-device · Gemini Nano` or `Cloud · Gemini` is what actually answered. Then switch to **Sensitive** and run again — on a machine without Nano the request is refused instead of uploaded.
+
+Watching rather than running? The [demo video](https://youtu.be/Xy-DcEm7ZDM) shows all of it in 100 seconds, and every screenshot above is a real run.
 
 ---
 
@@ -54,7 +83,21 @@ The Firebase SDK decides the route at request time (it checks `LanguageModel.ava
 
 ### Preflight guard (a deliberate deviation)
 
-The SDK's hybrid dispatcher routes to the cloud when no on-device adapter exists for the page — for example when `LanguageModel` is undefined because Chrome's prompt flag is off. That is reasonable for `PREFER_*` modes and unacceptable for a mode that promises "never leaves the machine". `run()` therefore probes `LanguageModel` before building the request in `ONLY_ON_DEVICE` and throws a `device-unavailable` error instead of uploading. The guard is three lines and makes the privacy claim true rather than aspirational.
+The SDK's hybrid dispatcher routes to the cloud when no on-device adapter exists for the page — for example when `LanguageModel` is undefined because Chrome's prompt flag is off. That is reasonable for `PREFER_*` modes and unacceptable for a mode that promises "never leaves the machine". `run()` therefore probes `LanguageModel` with the same options the tasks use, before `buildModel()` is ever called, and throws `device-unavailable` instead of uploading. The guard makes the privacy claim true rather than aspirational.
+
+```js
+// firebase-service.js — run(), condensed: nothing is built or sent until this passes
+if (mode === "ONLY_ON_DEVICE") {
+  const probe = await probeDeviceModel();
+  if (probe.api === "absent" || probe.availability === "unavailable") {
+    throw new ServiceError("device-unavailable",
+      "Sensitive mode refused rather than uploading.");
+  }
+}
+const model = buildModel(task, mode); // ← getGenerativeModel() happens here
+```
+
+The result is visible above: a `Failed` card, `masked 0`, `latency 35 ms`, and a ledger row marked `error` — no request, no upload, no silent fallback.
 
 ## Firebase AI Logic usage in code
 
@@ -156,18 +199,20 @@ app.js                  UI, local scan, shield, ledger, preview heuristics
 firebase-service.js     SDK import, App Check, model construction, run(), diagnostics
 tasks.js                prompts, cloud generation config, on-device config, JSON schema
 config.example.js       documented template (not loaded at runtime)
+docs/screenshots/       real runs used above and in the demo video
 LICENSE                 Apache-2.0
 DEVPOST_SUBMISSION.md   submission copy
 ```
 
-Privacy posture: notes never leave the browser except inside a prompt you explicitly ran. There is no analytics, no cookie, no third-party script other than the Firebase SDK and the reCAPTCHA script App Check loads.
+Privacy posture: notes never leave the browser except inside a prompt you explicitly ran. There is no analytics, no cookie, no third-party script other than the Firebase SDK and the reCAPTCHA script App Check loads. The screenshots are real runs against a throwaway Firebase project; no credentials, config values or App Check tokens are stored in this repository.
 
 ## Verified
 
 - `node --check` clean on every module; no console errors in a jsdom smoke run.
 - 85 automated checks across seven scenarios (preview, cloud, on-device, refusal, streaming, error, note management) using a stubbed SDK: badge, ledger, shield, mode mapping, settings validation, error handling.
 - The same `firebase-service.js` exercised against the **real v13.4.0 bundles** for all 12 task × mode combinations: every model configuration is accepted by `getGenerativeModel()` and reaches the transport layer; Sensitive mode refuses before the request when no on-device API exists.
-- Live inference was not run here: it needs your Firebase project, an App Check key and (for the on-device half) desktop Chrome with the model downloaded. The Settings dialog plus Diagnostics are the fastest path to confirm both routes in a minute.
+- Live runs captured in `docs/screenshots/`: cloud Summarise and structured JSON (Gemini via AI Logic, App Check attested), and the Sensitive-mode refusal (35 ms, zero upload).
+- On-device inference itself needs desktop Chrome with Nano installed, which this build machine did not have; the Sensitive-mode refusal above is exactly what such a machine shows.
 
 ## License
 

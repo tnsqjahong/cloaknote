@@ -18,8 +18,8 @@ Web (Chrome)
 
 ## Links to fill in
 
-- Code repository: `REPLACE_ME` (public, Apache-2.0 `LICENSE` at the repository root)
-- Hosted app: `REPLACE_ME` (GitHub Pages URL — strongly encouraged by the rules)
+- Code repository: `https://github.com/tnsqjahong/cloaknote` (public, Apache-2.0 `LICENSE` at the repository root)
+- Hosted app: `https://tnsqjahong.github.io/cloaknote/` (GitHub Pages URL — strongly encouraged by the rules)
 - Demo video: `REPLACE_ME` (YouTube, public, ≤ 3 minutes, English or English subtitles)
 
 ---

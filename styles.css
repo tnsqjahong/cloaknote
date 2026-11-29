@@ -29,6 +29,9 @@
 
 * { box-sizing: border-box; }
 
+/* The `hidden` attribute must beat component display rules such as .connbar's flex. */
+[hidden] { display: none !important; }
+
 html, body { min-height: 100%; }
 
 body {

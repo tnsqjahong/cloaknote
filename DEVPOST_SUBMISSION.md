@@ -1,6 +1,6 @@
 # Devpost submission copy — #BuildHybridAI 2026
 
-Everything below is written to be pasted into the Devpost form. Replace the two `REPLACE_ME` links before submitting.
+Everything below is written to be pasted into the Devpost form.
 
 ---
 
@@ -20,7 +20,7 @@ Web (Chrome)
 
 - Code repository: `https://github.com/tnsqjahong/cloaknote` (public, Apache-2.0 `LICENSE` at the repository root)
 - Hosted app: `https://tnsqjahong.github.io/cloaknote/` (GitHub Pages URL — strongly encouraged by the rules)
-- Demo video: `REPLACE_ME` (YouTube, public, ≤ 3 minutes, English or English subtitles)
+- Demo video: `https://youtu.be/Xy-DcEm7ZDM` (YouTube, public, 1:42, English captions burned in)
 
 ---
 
